@@ -3,7 +3,7 @@
 Minecraft-inspired voxel horror survival game made with Three.js.
 
 ## Run locally
-Three.js is loaded from jsDelivr, so internet is required. Serve this folder over HTTP (ES modules do not work reliably from file://):
+Install dependencies with `npm install`, then run `npm run dev`. Open the local URL shown by Vite. To make a production build, run `npm run build` (output folder: `dist`).
 
 - VS Code Live Server: open index.html with Live Server.
 - Or run `python -m http.server 8000`, then open http://localhost:8000.
