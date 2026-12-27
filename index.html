@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GSHS 2 — The Red Smile</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#050609;color:#eee;font:16px system-ui, sans-serif;overflow:hidden}canvas{display:block;width:100vw;height:100vh;background:#090b10;touch-action:none}#hud{position:fixed;inset:14px 16px auto;display:flex;justify-content:space-between;gap:12px;pointer-events:none;text-shadow:0 2px 8px #000}#hud span{background:#090b10cc;border:1px solid #5558;padding:8px 12px;border-radius:8px}#intro,#end{position:fixed;inset:0;display:grid;place-items:center;background:#030407df;padding:24px;text-align:center}#end{display:none}.panel{max-width:520px;background:#10131beF;border:1px solid #87333b;padding:28px;border-radius:16px;box-shadow:0 0 50px #9d152544}h1{color:#ff404b;letter-spacing:3px;margin:0 0 8px}button{background:#a91d2b;color:white;border:0;border-radius:8px;padding:12px 22px;font-size:16px;font-weight:700;cursor:pointer}small{color:#b7bdc8}.touch{position:fixed;bottom:18px;left:18px;display:none;gap:8px}.touch button{width:54px;height:54px;padding:0;background:#242936cc;border:1px solid #7778}.touch .right{margin-left:58px}@media(max-width:700px){.touch{display:grid;grid-template-columns:repeat(3,54px)}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud"><span>GSHS 2 · THE RED SMILE</span><span id="status">Fuses: 0 / 3</span><span id="health">❤️❤️❤️</span></div>
+<div id="intro"><div class="panel"><h1>GSHS 2</h1><h2>THE RED SMILE</h2><p>The power is out. Three fuses are hidden in the abandoned facility.</p><p>Find them. Restore the exit. Do not let the machine catch you.</p><p><b>WASD / Arrow keys</b> to move · <b>Space</b> flashlight burst</p><small>Headphones recommended. Keep moving.</small><p><button id="start">ENTER THE FACILITY</button></p></div></div>
+<div id="end"><div class="panel"><h1 id="endTitle">YOU ESCAPED</h1><p id="endText"></p><button id="again">PLAY AGAIN</button></div></div>
+<div class="touch"><button data-key="ArrowUp">▲</button><button data-key="ArrowLeft">◀</button><button data-key="ArrowDown">▼</button><button data-key="ArrowRight">▶</button><button class="right" data-key="Space">☼</button></div>
+<script>
+(()=>{
+const c=document.getElementById('game'),ctx=c.getContext('2d'),status=document.getElementById('status'),health=document.getElementById('health');
+let W=0,H=0,player,monster,fuses,exit,keys={},running=false,won=false,lost=false,flash=0,last=0,poison=[],walls=[],time=0;
+const resize=()=>{W=c.width=innerWidth;H=c.height=innerHeight};addEventListener('resize',resize);resize();
+function reset(){player={x:100,y:100,r:12,hp:3,angle:0};monster={x:W-130,y:H-120,r:24,speed:60,attack:0,spit:2};fuses=[{x:W*.25,y:H*.28,got:false},{x:W*.72,y:H*.22,got:false},{x:W*.52,y:H*.76,got:false}];exit={x:W-65,y:65};walls=[{x:W*.35,y:H*.15,w:22,h:H*.42},{x:W*.62,y:H*.43,w:22,h:H*.42},{x:W*.12,y:H*.62,w:W*.27,h:18}];poison=[];time=0;flash=0;won=lost=false;status.textContent='Fuses: 0 / 3';health.textContent='❤️❤️❤️'}
+function start(){reset();running=true;document.getElementById('intro').style.display='none';document.getElementById('end').style.display='none';last=performance.now();requestAnimationFrame(loop)}
+document.getElementById('start').onclick=start;document.getElementById('again').onclick=start;
+addEventListener('keydown',e=>{keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault()});
+addEventListener('keyup',e=>keys[e.code]=false);
+document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;b.onpointerdown=e=>{e.preventDefault();keys[k]=true};b.onpointerup=b.onpointerleave=()=>keys[k]=false});
+function circleRect(x,y,r,a){let px=Math.max(a.x,Math.min(x,a.x+a.w)),py=Math.max(a.y,Math.min(y,a.y+a.h));return (x-px)**2+(y-py)**2<r*r}
+function move(o,dx,dy){let nx=Math.max(o.r,Math.min(W-o.r,o.x+dx)),ny=Math.max(o.r,Math.min(H-o.r,o.y+dy));if(!walls.some(a=>circleRect(nx,ny,o.r,a)))o.x=nx;if(!walls.some(a=>circleRect(o.x,ny,o.r,a)))o.y=ny}
+function drawMonster(){ctx.save();ctx.translate(monster.x,monster.y);ctx.strokeStyle='#171b22';ctx.lineWidth=8;for(let i=0;i<8;i++){let a=i*Math.PI/4;ctx.beginPath();ctx.moveTo(Math.cos(a)*12,Math.sin(a)*12);ctx.lineTo(Math.cos(a)*37,Math.sin(a)*37);ctx.lineTo(Math.cos(a)*48+Math.sin(a)*8,Math.sin(a)*48);ctx.stroke();ctx.fillStyle='#4c5663';ctx.fillRect(Math.cos(a)*45-3,Math.sin(a)*45-3,7,7)}ctx.fillStyle='#090b10';ctx.beginPath();ctx.arc(0,0,25,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#5e6570';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#ff1e35';ctx.shadowColor='#ff001e';ctx.shadowBlur=18;ctx.beginPath();ctx.arc(-9,-5,4,0,7);ctx.arc(9,-5,4,0,7);ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle='#ff263b';ctx.lineWidth=4;ctx.beginPath();ctx.arc(0,1,13,.15,Math.PI-.15);ctx.stroke();ctx.restore()}
+function draw(){ctx.fillStyle='#080a0f';ctx.fillRect(0,0,W,H);ctx.strokeStyle='#151a23';ctx.lineWidth=1;for(let x=0;x<W;x+=48){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let y=0;y<H;y+=48){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+ctx.fillStyle='#353b47';walls.forEach(a=>{ctx.fillRect(a.x,a.y,a.w,a.h);ctx.strokeStyle='#667080';ctx.strokeRect(a.x,a.y,a.w,a.h)});
+ctx.fillStyle='#142c22';ctx.fillRect(exit.x-20,exit.y-20,40,40);ctx.strokeStyle='#4dff9a';ctx.strokeRect(exit.x-20,exit.y-20,40,40);ctx.fillStyle='#8dffb7';ctx.font='12px sans-serif';ctx.fillText('EXIT',exit.x-13,exit.y-27);
+fuses.forEach(f=>{if(!f.got){ctx.fillStyle='#ffe27a';ctx.shadowColor='#ffca42';ctx.shadowBlur=16;ctx.fillRect(f.x-7,f.y-10,14,20);ctx.shadowBlur=0}});
+poison.forEach(p=>{ctx.fillStyle='#73ff38aa';ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill()});
+drawMonster();ctx.fillStyle='#cbd7e8';ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,7);ctx.fill();ctx.fillStyle='#5ad8ff';ctx.beginPath();ctx.arc(player.x+Math.cos(player.angle)*8,player.y+Math.sin(player.angle)*8,4,0,7);ctx.fill();
+// darkness and flashlight cone
+ctx.save();ctx.fillStyle='#000d';ctx.fillRect(0,0,W,H);ctx.globalCompositeOperation='destination-out';let radius=flash>0?260:145;let g=ctx.createRadialGradient(player.x,player.y,15,player.x,player.y,radius);g.addColorStop(0,'rgba(0,0,0,1)');g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(player.x,player.y,radius,0,7);ctx.fill();ctx.restore();
+ctx.fillStyle='#fff';ctx.font='13px sans-serif';ctx.fillText('Find the 3 power fuses',18,H-20)}
+function finish(win){running=false;won=win;document.getElementById('endTitle').textContent=win?'YOU ESCAPED':'THE MACHINE FOUND YOU';document.getElementById('endText').textContent=win?'The exit powers up. You made it out alive.':'The red smile fades into the dark. Try another run.';document.getElementById('end').style.display='grid'}
+function loop(now){if(!running)return;let dt=Math.min((now-last)/1000,.04);last=now;time+=dt;
+let dx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),dy=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);if(dx||dy){let n=Math.hypot(dx,dy);dx/=n;dy/=n;player.angle=Math.atan2(dy,dx);move(player,dx*170*dt,dy*170*dt)}
+if(keys.Space&&flash<=0)flash=1.1;if(flash>0)flash-=dt;
+let d=Math.hypot(player.x-monster.x,player.y-monster.y),mx=(player.x-monster.x)/(d||1),my=(player.y-monster.y)/(d||1);monster.speed=68+Math.min(time*.6,55);if(d>28)move(monster,mx*monster.speed*dt,my*monster.speed*dt);
+monster.spit-=dt;if(monster.spit<=0&&d<330){poison.push({x:monster.x,y:monster.y,vx:mx*145,vy:my*145,r:8,life:3});monster.spit=2.6}
+poison=poison.filter(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(Math.hypot(player.x-p.x,player.y-p.y)<player.r+p.r&&p.life>0){player.hp--;p.life=0;health.textContent='❤️'.repeat(player.hp)+'🖤'.repeat(3-player.hp)}return p.life>0});
+if(d<31){monster.attack-=dt;if(monster.attack<=0){player.hp--;monster.attack=1.1;health.textContent='❤️'.repeat(player.hp)+'🖤'.repeat(3-player.hp)}}
+fuses.forEach(f=>{if(!f.got&&Math.hypot(player.x-f.x,player.y-f.y)<25){f.got=true;status.textContent='Fuses: '+fuses.filter(x=>x.got).length+' / 3'}});
+if(player.hp<=0)finish(false);if(fuses.every(f=>f.got)&&Math.hypot(player.x-exit.x,player.y-exit.y)<32)finish(true);
+draw();requestAnimationFrame(loop)}
+reset();draw();
+})();
+</script>
+</body></html>
