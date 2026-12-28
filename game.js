@@ -23,7 +23,7 @@ const exit=block(13,1.5,-13,1.8,3,.4,mat(0x17603b,0x003c17),false);const exitLig
 const fusePositions=[[-12,-11],[7,10],[-5,12]],fuses=[];
 for(const [x,z] of fusePositions){const mesh=block(x,.65,z,.5,.9,.5,mat(0xffd15a,0x9b5a08),false);const light=new THREE.PointLight(0xffbd42,1.5,4);light.position.set(x,1.3,z);scene.add(light);fuses.push({mesh,light,got:false})}
 const monster=new RedSmile(scene,THREE);monster.group.position.set(0,0,-12);
-const keys={};let hp=3,got=0,active=false,ended=false,yaw=0,pitch=0,flashTime=0,attackCooldown=0,poisonCooldown=0,battery=100,stamina=100,flashOn=true,toastTimer=0,elapsed=0,damageFlash=0;
+const keys={};let touchLook=null;let hp=3,got=0,active=false,ended=false,yaw=0,pitch=0,flashTime=0,attackCooldown=0,poisonCooldown=0,battery=100,stamina=100,flashOn=true,toastTimer=0,elapsed=0,damageFlash=0;
 let audioCtx=null;
 function beep(freq=440,duration=.09,type='sine',volume=.035){if(!audioCtx)return;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.value=freq;g.gain.value=volume;o.connect(g);g.connect(audioCtx.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+duration);o.stop(audioCtx.currentTime+duration)}
 function notify(message){const t=$('#toast');t.textContent=message;t.style.opacity='1';toastTimer=2.2}
@@ -33,10 +33,16 @@ function hurt(){if(attackCooldown>0||ended)return;hp=Math.max(0,hp-1);attackCool
 function blocked(x,z){const radius=.42;return obstacles.some(o=>x+radius>o.x-o.w/2&&x-radius<o.x+o.w/2&&z+radius>o.z-o.d/2&&z-radius<o.z+o.d/2)}
 function movePlayer(dx,dz){const nx=camera.position.x+dx,nz=camera.position.z+dz;if(!blocked(nx,camera.position.z))camera.position.x=nx;if(!blocked(camera.position.x,nz))camera.position.z=nz}
 function toggleFlash(){flashOn=!flashOn;notify(flashOn?'FLASHLIGHT ON':'FLASHLIGHT OFF');beep(flashOn?520:180,.08)}
-$('#start').onclick=()=>{audioCtx=new (window.AudioContext||window.webkitAudioContext)();audioCtx.resume();$('#intro').classList.add('hidden');active=true;renderer.domElement.requestPointerLock?.();notify('Find the three yellow power fuses.');beep(330,.18)};
+$('#start').onclick=()=>{audioCtx=new (window.AudioContext||window.webkitAudioContext)();audioCtx.resume();$('#intro').classList.add('hidden');active=true;if(matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.();notify('Find the three yellow power fuses.');beep(330,.18)};
 $('#again').onclick=()=>location.reload();
-renderer.domElement.addEventListener('click',()=>{if(active&&!ended)renderer.domElement.requestPointerLock?.()});
-document.addEventListener('pointerlockchange',()=>$('#hint').style.display=document.pointerLockElement?'none':'block');
+renderer.domElement.style.touchAction='none';
+renderer.domElement.addEventListener('click',()=>{if(active&&!ended&&matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.()});
+// On phones, drag anywhere on the right half of the game view to rotate the camera.
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&active&&e.clientX>innerWidth*.38){touchLook={id:e.pointerId,x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId)}});
+renderer.domElement.addEventListener('pointermove',e=>{if(touchLook&&e.pointerId===touchLook.id){const dx=e.clientX-touchLook.x,dy=e.clientY-touchLook.y;yaw-=dx*.006;pitch=Math.max(-1.25,Math.min(1.25,pitch-dy*.006));touchLook.x=e.clientX;touchLook.y=e.clientY}});
+const stopLook=e=>{if(touchLook&&e.pointerId===touchLook.id)touchLook=null};
+renderer.domElement.addEventListener('pointerup',stopLook);renderer.domElement.addEventListener('pointercancel',stopLook);
+document.addEventListener('pointerlockchange',()=>$('#hint').style.display=(document.pointerLockElement||matchMedia('(pointer:coarse)').matches)?'none':'block');
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){yaw-=e.movementX*.0021;pitch=Math.max(-1.25,Math.min(1.25,pitch-e.movementY*.0021))}});
 addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'&&!e.repeat)flashTime=.45;if(e.code==='KeyF'&&!e.repeat)toggleFlash()});
 addEventListener('keyup',e=>keys[e.code]=false);
