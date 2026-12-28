@@ -10,6 +10,7 @@ export class RedSmile {
     this.poison = [];
     this.cooldown = 2.5;
     this.animTime = 0;
+    this.aggression = 1;
 
     const metal = new T.MeshStandardMaterial({color:0x11151d,metalness:.8,roughness:.32});
     const steel = new T.MeshStandardMaterial({color:0x596575,metalness:.85,roughness:.3});
@@ -67,6 +68,8 @@ export class RedSmile {
     this.group.scale.setScalar(.85);
   }
 
+  setAggression(level) { this.aggression = Math.max(1, Math.min(1.65, level)); }
+
   update(target,dt,flash) {
     const T=this.T;
     this.animTime += dt;
@@ -74,8 +77,8 @@ export class RedSmile {
     const dz=target.z-this.group.position.z;
     this.distance=Math.hypot(dx,dz);
     if(this.distance>1.2){
-      this.group.position.x += dx/this.distance*2.1*dt;
-      this.group.position.z += dz/this.distance*2.1*dt;
+      this.group.position.x += dx/this.distance*(2.1*this.aggression)*dt;
+      this.group.position.z += dz/this.distance*(2.1*this.aggression)*dt;
     }
     this.group.rotation.y=Math.atan2(dx,dz);
     this.legs.forEach((leg,i)=>{
@@ -101,7 +104,7 @@ export class RedSmile {
       this.scene.add(orb);
       const direction=new T.Vector3(dx,0,dz).normalize();
       this.poison.push({orb,v:direction.multiplyScalar(4),life:3,cloud:false});
-      this.cooldown=3.5;
+      this.cooldown= Math.max(2.1, 3.5 / this.aggression);
     }
 
     this.poison=this.poison.filter(p=>{
@@ -114,7 +117,7 @@ export class RedSmile {
       return true;
     });
 
-    if(flash && this.distance<4 && this.distance>0){
+    if(flash && this.distance<5 && this.distance>0){
       this.group.position.add(new T.Vector3(-dx,0,-dz).normalize().multiplyScalar(dt*2));
     }
   }
