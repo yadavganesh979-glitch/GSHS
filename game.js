@@ -54,7 +54,7 @@ if(active&&!ended){
  if(flashOn&&battery>0){battery=Math.max(0,battery-(flashTime>0?19:2.4)*dt);playerLamp.intensity=flashTime>0?75:42;playerLamp.distance=flashTime>0?30:23}else{playerLamp.intensity=0}
  if(battery<=0&&flashOn){flashOn=false;notify('FLASHLIGHT BATTERY EMPTY');}
  attackCooldown=Math.max(0,attackCooldown-dt);poisonCooldown=Math.max(0,poisonCooldown-dt);
- monster.update(camera.position,dt,flashTime>0);
+ monster.setAggression(1+got*.16);monster.update(camera.position,dt,flashTime>0);
  if(monster.poison){for(const p of monster.poison){if(p.orb.position.distanceTo(camera.position)<.85&&poisonCooldown<=0){hurt();poisonCooldown=1.4;scene.remove(p.orb);p.life=0;break}}}
  if(monster.distance<1.45)hurt();
  for(const f of fuses){if(!f.got&&Math.hypot(camera.position.x-f.mesh.position.x,camera.position.z-f.mesh.position.z)<1.35){f.got=true;got++;scene.remove(f.mesh);scene.remove(f.light);beep(760,.16);notify('POWER FUSE FOUND · '+got+'/3');draw();if(got===3){exit.material.emissive.setHex(0x00ff55);exitLight.intensity=4;notify('POWER RESTORED — REACH THE GREEN EXIT');beep(880,.35)}}}
